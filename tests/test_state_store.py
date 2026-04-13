@@ -16,6 +16,7 @@ class StateStoreTests(unittest.TestCase):
         env = {
             "OLLAMA_MODEL": "model-x",
             "OLLAMA_EMBEDDING_MODEL": "embed-x",
+            "OLLAMA_BASE_URL": "http://localhost:11434",
             "DOCS_DIR": "./docs",
             "LOG_LEVEL": "INFO",
             "DATABASE_URL": f"sqlite:///./{self.db_file.as_posix()}",

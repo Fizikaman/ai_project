@@ -10,6 +10,7 @@ class SettingsConfigTests(unittest.TestCase):
         env = {
             "OLLAMA_MODEL": "model-x",
             "OLLAMA_EMBEDDING_MODEL": "embed-x",
+            "OLLAMA_BASE_URL": "http://localhost:11434",
             "DOCS_DIR": "./docs",
             "LOG_LEVEL": "DEBUG",
             "DATABASE_URL": "sqlite:///./app/test_config.db",
@@ -21,6 +22,7 @@ class SettingsConfigTests(unittest.TestCase):
 
             self.assertEqual(config.settings.ollama_model, "model-x")
             self.assertEqual(config.settings.ollama_embedding_model, "embed-x")
+            self.assertEqual(config.settings.ollama_base_url, "http://localhost:11434")
             self.assertEqual(config.settings.docs_dir, "./docs")
             self.assertEqual(config.settings.log_level, "DEBUG")
             self.assertEqual(config.settings.database_url, "sqlite:///./app/test_config.db")
