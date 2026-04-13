@@ -68,6 +68,22 @@ Swagger UI:
 
 - `http://localhost:8000/docs`
 
+### Примеры запросов к API
+
+Проверка health:
+
+```powershell
+curl http://localhost:8000/health
+```
+
+Запрос к агенту (`POST /ask`) через `curl`:
+
+```bash
+curl -X POST "http://localhost:8000/ask" \
+  -H "Content-Type: application/json" \
+  -d '{"user_id":"demo-user","query":"Что такое RAG?"}'
+```
+
 ### 4. Остановить
 
 ```powershell
