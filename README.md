@@ -1,28 +1,86 @@
 # ai_project
 
-FastAPI-сервис с агентом (LangGraph + LangChain), RAG по `docs/*.md` и хранением состояния диалога в БД через SQLAlchemy.
+Сервис на FastAPI с LLM-агентом для двух задач:
 
-## Конфиг
+1. Ответы по внутренней документации (`docs/*.md`) через RAG.
+2. Обработка task-команд через инструменты агента.
 
-Приложение читает настройки из переменных окружения (все обязательны):
+Состояние диалога хранится в PostgreSQL через SQLAlchemy.
 
-- `DATABASE_URL` (по умолчанию PostgreSQL)
+## Что внутри
+
+- API: `POST /ask`, `GET /health`
+- Агент: LangGraph + LangChain + Ollama
+- Хранение состояния: SQLAlchemy (`user_states`)
+- Документация для RAG: папка `docs`
+
+## Переменные окружения
+
+Все переменные обязательны:
+
+- `DATABASE_URL`
 - `OLLAMA_MODEL`
 - `OLLAMA_EMBEDDING_MODEL`
+- `OLLAMA_BASE_URL`
 - `DOCS_DIR`
 - `LOG_LEVEL`
 
 Пример: `.env.example`.
 
-Перед запуском создайте `.env`:
+## Развертывание через Docker
 
-```powershell
-Copy-Item .env.example .env
+### 1. Подготовить `.env`
+```
+скопировать .env.example в .env
 ```
 
-Если не задать обязательные переменные, приложение не запустится.
+По умолчанию:
 
-## Запуск
+- `DATABASE_URL` уже настроен на контейнер `postgres` в `docker-compose`.
+- `OLLAMA_BASE_URL=http://host.docker.internal:11434` (API-контейнер обращается к Ollama на хосте).
+
+Если Ollama у вас в другом месте, поменяйте `OLLAMA_BASE_URL`.
+
+### 2. Запустить сервисы
+
+```
+docker compose up --build -d
+```
+
+Запустятся:
+
+- `ai_project_postgres` (PostgreSQL)
+- `ai_project_api` (FastAPI-приложение)
+
+### 3. Проверить
+
+```powershell
+curl http://localhost:8000/health
+```
+
+Ожидаемый ответ:
+
+```json
+{"status":"ok"}
+```
+
+Swagger UI:
+
+- `http://localhost:8000/docs`
+
+### 4. Остановить
+
+```powershell
+docker compose down
+```
+
+Если нужно удалить volume базы:
+
+```powershell
+docker compose down -v
+```
+
+## Локальный запуск без Docker
 
 ```powershell
 cd D:\projects_it\ai_project
