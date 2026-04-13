@@ -29,7 +29,10 @@ def get_retriever():
     chunks = splitter.split_documents(documents)
     vectorstore = Chroma.from_documents(
         documents=chunks,
-        embedding=OllamaEmbeddings(model=settings.ollama_embedding_model)
+        embedding=OllamaEmbeddings(
+            model=settings.ollama_embedding_model,
+            base_url=settings.ollama_base_url,
+        ),
     )
     _retriever = vectorstore.as_retriever(search_kwargs={"k": 2})
     return _retriever

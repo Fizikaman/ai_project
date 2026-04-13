@@ -45,7 +45,11 @@ def call_model(state: State):
         last_query = state["messages"][-1].content
         logger.info("Получен запрос", extra={"query": last_query})
 
-    llm = ChatOllama(model=settings.ollama_model, temperature=0)
+    llm = ChatOllama(
+        model=settings.ollama_model,
+        base_url=settings.ollama_base_url,
+        temperature=0,
+    )
     response = llm.bind_tools(tools).invoke(messages)
 
     logger.info("LLM вернула ответ", extra={"has_tool_calls": bool(getattr(response, "tool_calls", []))})

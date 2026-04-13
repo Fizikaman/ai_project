@@ -11,10 +11,10 @@ class Settings(BaseSettings):
 
     ollama_model: str
     ollama_embedding_model: str
+    ollama_base_url: str
     docs_dir: str
     log_level: str
     database_url: str
 
 
 settings = Settings()
-
