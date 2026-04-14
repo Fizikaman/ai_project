@@ -1,22 +1,19 @@
 # ai_project
 
-Сервис на FastAPI с LLM-агентом для двух задач:
+FastAPI-сервис с агентом на LangGraph/LangChain.
+
+Основной функционал:
 
 1. Ответы по внутренней документации (`docs/*.md`) через RAG.
-2. Обработка task-команд через инструменты агента.
+2. Создание задач и комментариев к задачам через инструменты агента.
+3. Хранение состояния диалогов и задач в PostgreSQL через SQLAlchemy.
 
-Состояние диалога хранится в PostgreSQL через SQLAlchemy.
+## API
 
-## Что внутри
+- `GET /health`
+- `POST /ask`
 
-- API: `POST /ask`, `GET /health`
-- Агент: LangGraph + LangChain + Ollama
-- Хранение состояния: SQLAlchemy (`user_states`)
-- Документация для RAG: папка `docs`
-
-## Переменные окружения
-
-Все переменные обязательны:
+## Обязательные переменные окружения
 
 - `DATABASE_URL`
 - `OLLAMA_MODEL`
@@ -25,58 +22,84 @@
 - `DOCS_DIR`
 - `LOG_LEVEL`
 
-Пример: `.env.example`.
+Шаблон: `.env.example`.
+
+## Миграции БД
+
+В проекте используется Alembic. Таблицы создаются миграциями, а не автоматически при старте API.
+
+Локально:
+
+```powershell
+alembic upgrade head
+```
+
+Создать новую миграцию после изменения моделей:
+
+```powershell
+alembic revision -m "describe change"
+```
 
 ## Развертывание через Docker
 
-### 1. Подготовить `.env`
+### 1. Создать `.env`
+
+```powershell
+cd D:\projects_it\ai_project
+Copy-Item .env.example .env
 ```
-скопировать .env.example в .env
-```
 
-По умолчанию:
+### 2. Поднять стек
 
-- `DATABASE_URL` уже настроен на контейнер `postgres` в `docker-compose`.
-- `OLLAMA_BASE_URL=http://host.docker.internal:11434` (API-контейнер обращается к Ollama на хосте).
-
-Если Ollama у вас в другом месте, поменяйте `OLLAMA_BASE_URL`.
-
-### 2. Запустить сервисы
-
-```
+```powershell
 docker compose up --build -d
 ```
 
-Запустятся:
+Поднимутся:
 
-- `ai_project_postgres` (PostgreSQL)
-- `ai_project_api` (FastAPI-приложение)
+- `ai_project_api`
+- `ai_project_postgres`
+- `ai_project_ollama`
+- `ai_project_ollama_init`
 
-### 3. Проверить
+При старте `ai_project_api` автоматически выполняет:
+
+```bash
+alembic upgrade head
+```
+
+Модели Ollama загружаются автоматически сервисом `ollama-init`:
+- `${OLLAMA_MODEL}`
+- `${OLLAMA_EMBEDDING_MODEL}`
+
+### 3. Проверить сервис
 
 ```powershell
 curl http://localhost:8000/health
-```
-
-Ожидаемый ответ:
-
-```json
-{"status":"ok"}
 ```
 
 Swagger UI:
 
 - `http://localhost:8000/docs`
 
-### Примеры запросов к API
-
-Проверка health:
+Если поменяли `OLLAMA_MODEL` или `OLLAMA_EMBEDDING_MODEL` в `.env`, перезапустите init-сервис:
 
 ```powershell
-curl http://localhost:8000/health
+docker compose up -d ollama-init
+docker compose up -d api
 ```
 
-Запрос к агенту (`POST /ask`) через `curl`:
+Если в API ошибка `model '...' not found (404)`, принудительно повторите загрузку моделей:
+
+```powershell
+docker compose up -d --force-recreate ollama-init
+docker compose logs ollama-init
+docker compose up -d --force-recreate api
+```
+
+## Примеры запросов
+
+`POST /ask` через `curl`:
 
 ```bash
 curl -X POST "http://localhost:8000/ask" \
@@ -84,23 +107,28 @@ curl -X POST "http://localhost:8000/ask" \
   -d '{"user_id":"demo-user","query":"Что такое RAG?"}'
 ```
 
-### 4. Остановить
+`POST /ask` через PowerShell:
+
+```powershell
+$body = @{
+  user_id = "demo-user"
+  query = "Создай задачу: подготовить релиз"
+} | ConvertTo-Json
+
+Invoke-RestMethod -Method Post `
+  -Uri "http://localhost:8000/ask" `
+  -ContentType "application/json" `
+  -Body $body
+```
+
+## Остановка
 
 ```powershell
 docker compose down
 ```
 
-Если нужно удалить volume базы:
+С удалением volume:
 
 ```powershell
 docker compose down -v
-```
-
-## Локальный запуск без Docker
-
-```powershell
-cd D:\projects_it\ai_project
-.\.venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
