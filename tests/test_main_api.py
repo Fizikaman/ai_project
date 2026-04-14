@@ -45,6 +45,8 @@ class MainApiTests(unittest.TestCase):
         fake_agent.app = FakeGraph()
         sys.modules["app.agent"] = fake_agent
 
+        db = importlib.import_module("app.db")
+        db.init_db()
         self.main = importlib.import_module("app.main")
 
     def tearDown(self) -> None:
