@@ -1,20 +1,43 @@
 # ai_project
 
-FastAPI-сервис с агентом на LangGraph/LangChain.
+FastAPI-сервис с агентом на LangGraph/LangChain и локальной LLM (Ollama).
 
-Основной функционал:
-
-1. Ответы по внутренней документации (`docs/*.md`) через RAG.
-2. Создание задач и комментариев к задачам через инструменты агента.
-3. Хранение состояния диалогов и задач в PostgreSQL через SQLAlchemy.
+Что умеет проект:
+1. Отвечать на вопросы по внутренним `.md` документам из папки `docs` (RAG).
+2. Создавать задачи в БД (`TSI-<id>`).
+3. Добавлять комментарии к существующим задачам.
+4. Хранить состояние диалога по `user_id` между запросами.
 
 ## API
 
 - `GET /health`
 - `POST /ask`
 
-## Обязательные переменные окружения
+### `POST /ask`: контракт
 
+URL:
+`http://localhost:8000/ask`
+
+Тело запроса:
+
+```json
+{
+  "user_id": "demo-user",
+  "query": "Что такое RAG?"
+}
+```
+
+Ответ:
+
+```json
+{
+  "answer": "..."
+}
+```
+
+## Переменные окружения
+
+Обязательные:
 - `DATABASE_URL`
 - `OLLAMA_MODEL`
 - `OLLAMA_EMBEDDING_MODEL`
@@ -24,82 +47,129 @@ FastAPI-сервис с агентом на LangGraph/LangChain.
 
 Шаблон: `.env.example`.
 
-## Миграции БД
+## Запуск через Docker
 
-В проекте используется Alembic. Таблицы создаются миграциями, а не автоматически при старте API.
-
-Локально:
-
-```powershell
-alembic upgrade head
-```
-
-Создать новую миграцию после изменения моделей:
-
-```powershell
-alembic revision -m "describe change"
-```
-
-## Развертывание через Docker
-
-### 1. Создать `.env`
+1. Создать `.env`:
 
 ```powershell
 cd D:\projects_it\ai_project
 Copy-Item .env.example .env
 ```
 
-### 2. Поднять стек
+2. Поднять сервисы:
 
 ```powershell
 docker compose up --build -d
 ```
 
-Поднимутся:
-
+Будут подняты контейнеры:
 - `ai_project_api`
 - `ai_project_postgres`
 - `ai_project_ollama`
 - `ai_project_ollama_init`
 
-При старте `ai_project_api` автоматически выполняет:
+`api` на старте применяет миграции:
 
 ```bash
 alembic upgrade head
 ```
 
-Модели Ollama загружаются автоматически сервисом `ollama-init`:
-- `${OLLAMA_MODEL}`
-- `${OLLAMA_EMBEDDING_MODEL}`
+Swagger UI:
+`http://localhost:8000/docs`
 
-### 3. Проверить сервис
+Проверка доступности:
 
 ```powershell
 curl http://localhost:8000/health
 ```
 
-Swagger UI:
+## Миграции БД
 
-- `http://localhost:8000/docs`
-
-Если поменяли `OLLAMA_MODEL` или `OLLAMA_EMBEDDING_MODEL` в `.env`, перезапустите init-сервис:
+Применить миграции:
 
 ```powershell
-docker compose up -d ollama-init
-docker compose up -d api
+alembic upgrade head
 ```
 
-Если в API ошибка `model '...' not found (404)`, принудительно повторите загрузку моделей:
+Создать новую миграцию:
 
 ```powershell
-docker compose up -d --force-recreate ollama-init
-docker compose logs ollama-init
-docker compose up -d --force-recreate api
+alembic revision -m "describe change"
 ```
 
-## Примеры запросов
+## Юзер-кейсы: HTTP запросы (URL + тело)
 
-`POST /ask` через `curl`:
+Ниже примеры, которые покрывают основные сценарии проекта.
+
+### 1) Health-check
+
+Метод и URL:
+`GET http://localhost:8000/health`
+
+Тело:
+`нет`
+
+### 2) Вопрос по документации (RAG)
+
+Метод и URL:
+`POST http://localhost:8000/ask`
+
+Тело:
+
+```json
+{
+  "user_id": "user-docs-1",
+  "query": "Какие преимущества FastAPI?"
+}
+```
+
+### 3) Создание задачи
+
+Метод и URL:
+`POST http://localhost:8000/ask`
+
+Тело:
+
+```json
+{
+  "user_id": "user-tasks-1",
+  "query": "Создай задачу: Подготовить релиз 1.0"
+}
+```
+
+Ожидаемо в ответе будет идентификатор формата `TSI-<число>`.
+
+### 4) Добавление комментария к задаче
+
+Метод и URL:
+`POST http://localhost:8000/ask`
+
+Тело:
+
+```json
+{
+  "user_id": "user-tasks-1",
+  "query": "Добавь комментарий к задаче TSI-1: Черновик готов, нужен ревью"
+}
+```
+
+### 5) Продолжение диалога с тем же `user_id`
+
+Метод и URL:
+`POST http://localhost:8000/ask`
+
+Тело:
+
+```json
+{
+  "user_id": "user-docs-1",
+  "query": "Расскажи это короче в 2 пунктах"
+}
+```
+
+Сервис сохранит и использует историю сообщений этого пользователя.
+
+## Примеры curl
 
 ```bash
 curl -X POST "http://localhost:8000/ask" \
@@ -107,18 +177,10 @@ curl -X POST "http://localhost:8000/ask" \
   -d '{"user_id":"demo-user","query":"Что такое RAG?"}'
 ```
 
-`POST /ask` через PowerShell:
-
-```powershell
-$body = @{
-  user_id = "demo-user"
-  query = "Создай задачу: подготовить релиз"
-} | ConvertTo-Json
-
-Invoke-RestMethod -Method Post `
-  -Uri "http://localhost:8000/ask" `
-  -ContentType "application/json" `
-  -Body $body
+```bash
+curl -X POST "http://localhost:8000/ask" \
+  -H "Content-Type: application/json" \
+  -d '{"user_id":"demo-user","query":"Создай задачу: Подготовить релиз"}'
 ```
 
 ## Остановка
